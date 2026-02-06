@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TONY STUDIO | 星盤決策輔助系統</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #e2e8f0; /* Slate 200 */
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #a78bfa, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .loading-spin {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        /* Chat Bubble Styles */
+        .chat-bubble-user {
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            color: white;
+            border-radius: 12px 12px 0 12px;
+        }
+        .chat-bubble-ai {
+            background: #334155;
+            color: #e2e8f0;
+            border-radius: 12px 12px 12px 0;
+            border: 1px solid #475569;
+        }
+        /* Custom Select */
+        select {
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23cbd5e1%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.7rem top 50%;
+            background-size: 0.65rem auto;
+            appearance: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header & API Key Configuration -->
+    <header class="border-b border-slate-700 bg-slate-900/90 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="h-10 w-auto">
+                <h1 class="text-xl font-bold tracking-wider text-white">TONY STUDIO <span class="text-xs font-normal text-slate-400 block sm:inline">| 星盤決策輔助系統 v2.9</span></h1>
+            </div>
+            
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <div class="relative w-full md:w-64">
+                    <input type="password" id="apiKeyInput" placeholder="輸入 Gemini API Key" 
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500 transition-colors text-white placeholder-slate-500">
+                </div>
+                <button onclick="saveApiKey()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap">
+                    存入暫存
+                </button>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-xs text-slate-400 hover:text-white underline whitespace-nowrap">無 Key?</a>
+            </div>
+        </div>
+        <div id="apiStatus" class="hidden bg-green-900/30 text-green-400 text-xs text-center py-1">
+            API Key 已暫存，系統連線準備就緒。
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 py-8 space-y-8">
+
+        <!-- Intro Section -->
+        <section class="text-center space-y-4 mb-12">
+            <h2 class="text-3xl md:text-5xl font-bold text-white">AI 邏輯 + 專家校正<br><span class="gradient-text">人機協作的最佳決策</span></h2>
+            <p class="text-slate-400 max-w-2xl mx-auto">
+                AI 擅長演繹策略，但在天文運算上可能會有誤差。透過您的專業校正輸入，我們能讓分析結果達到 100% 精準。
+            </p>
+        </section>
+
+        <!-- Input Form (Birth Data) -->
+        <section id="inputSection" class="glass-panel rounded-2xl p-6 md:p-10 max-w-3xl mx-auto shadow-2xl">
+            <h3 class="text-xl font-bold text-white mb-6 border-l-4 border-purple-500 pl-3">步驟 1: 輸入基礎參數與校正</h3>
+            <form id="birthForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Basic Info -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-slate-300">出生日期</label>
+                    <input type="date" id="birthDate" value="1966-06-11" required class="w-full bg-slate-800 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-purple-500 outline-none">
+                </div>
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-slate-300">出生時間</label>
+                    <input type="time" id="birthTime" value="12:00" required class="w-full bg-slate-800 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-purple-500 outline-none">
+                </div>
+                <div class="space-y-2 md:col-span-2">
+                    <label class="block text-sm font-medium text-slate-300">出生城市</label>
+                    <input type="text" id="birthCity" placeholder="例如：台北市, Tokyo, New York" value="Taipei" required class="w-full bg-slate-800 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-purple-500 outline-none">
+                </div>
+
+                <!-- Expert Calibration (Mandatory for Tony) -->
+                <div class="md:col-span-2 mt-4 bg-slate-800/50 rounded-xl p-4 border border-purple-500/30">
+                    <h4 class="text-sm font-bold text-purple-400 mb-3 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        專家校正 (Expert Calibration)
+                    </h4>
+
+                    <!-- Guidance Block -->
+                    <div class="mb-4 bg-blue-900/20 border border-blue-500/30 rounded-lg p-3">
+                        <p class="text-xs text-blue-200 mb-1 flex items-center gap-1 font-bold">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            不知道自己的詳細星盤？
+                        </p>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            若您不確定太陽、月亮或上升星座，推薦前往 <a href="https://astrodoor.cc/horoscope.jsp" target="_blank" class="text-blue-400 hover:text-blue-300 underline font-medium">占星之門 (Astrodoor)</a> 免費查詢。該網站介面完整，可查詢詳細宮位與落點。查詢後，請將正確的星座填入下方選單，系統將據此進行精準分析。
+                        </p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="space-y-1">
+                            <label class="text-xs text-slate-400">太陽星座 (Sun)</label>
+                            <select id="manualSun" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm text-white focus:border-purple-500 outline-none">
+                                <option value="">AI 自動估算</option>
+                                <option value="牡羊座">牡羊座</option><option value="金牛座">金牛座</option><option value="雙子座" selected>雙子座</option>
+                                <option value="巨蟹座">巨蟹座</option><option value="獅子座">獅子座</option><option value="處女座">處女座</option>
+                                <option value="天秤座">天秤座</option><option value="天蠍座">天蠍座</option><option value="射手座">射手座</option>
+                                <option value="摩羯座">摩羯座</option><option value="水瓶座">水瓶座</option><option value="雙魚座">雙魚座</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-xs text-slate-400">月亮星座 (Moon)</label>
+                            <select id="manualMoon" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm text-white focus:border-purple-500 outline-none">
+                                <option value="">AI 自動估算</option>
+                                <option value="牡羊座">牡羊座</option><option value="金牛座">金牛座</option><option value="雙子座">雙子座</option>
+                                <option value="巨蟹座">巨蟹座</option><option value="獅子座">獅子座</option><option value="處女座">處女座</option>
+                                <option value="天秤座">天秤座</option><option value="天蠍座">天蠍座</option><option value="射手座">射手座</option>
+                                <option value="摩羯座">摩羯座</option><option value="水瓶座">水瓶座</option><option value="雙魚座" selected>雙魚座</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-xs text-slate-400">上升星座 (Rising)</label>
+                            <select id="manualRising" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm text-white focus:border-purple-500 outline-none">
+                                <option value="">AI 自動估算</option>
+                                <option value="牡羊座">牡羊座</option><option value="金牛座">金牛座</option><option value="雙子座">雙子座</option>
+                                <option value="巨蟹座">巨蟹座</option><option value="獅子座">獅子座</option><option value="處女座">處女座</option>
+                                <option value="天秤座">天秤座</option><option value="天蠍座" selected>天蠍座</option><option value="射手座">射手座</option>
+                                <option value="摩羯座">摩羯座</option><option value="水瓶座">水瓶座</option><option value="雙魚座">雙魚座</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="md:col-span-2 pt-4">
+                    <button type="submit" class="w-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold py-4 rounded-xl shadow-lg transform transition hover:scale-[1.01] flex justify-center items-center gap-2">
+                        <span>啟動決策引擎 (Expert Mode)</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </button>
+                    <p class="text-xs text-slate-500 text-center mt-3">系統將以您指定的星座為基準，強制 AI 進行相應的宮位排列與解讀。</p>
+                </div>
+            </form>
+        </section>
+
+        <!-- Result Dashboard (Initially Hidden) -->
+        <div id="resultDashboard" class="hidden space-y-8">
+            
+            <!-- Structural Analysis (Natal Chart) -->
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Data Card: 12 House Grid -->
+                <div class="glass-panel rounded-xl p-6 lg:col-span-1 border-t-4 border-blue-500 flex flex-col">
+                    <h4 class="text-lg font-bold text-white mb-2 flex items-center justify-between">
+                        12 宮位運算結果
+                        <span class="text-[10px] bg-blue-900 text-blue-200 px-2 py-0.5 rounded">Expert Verified</span>
+                    </h4>
+                    <p class="text-xs text-slate-400 mb-4" id="chartSummary">正在等待 AI 計算...</p>
+                    
+                    <!-- House Grid Container -->
+                    <div id="houseGrid" class="grid grid-cols-2 gap-2 text-xs mb-4 flex-grow overflow-y-auto max-h-96 pr-1 relative">
+                        <!-- Loading State for Grid -->
+                        <div id="gridLoading" class="absolute inset-0 bg-slate-900/50 flex items-center justify-center backdrop-blur-sm z-10">
+                            <div class="text-center">
+                                <div class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full loading-spin mx-auto mb-2"></div>
+                                <span class="text-xs text-blue-300">正在根據專家設定排列宮位...</span>
+                            </div>
+                        </div>
+                        <!-- House items will be injected here -->
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-700">
+                        <div class="text-xs text-slate-400 mb-1">今日重點宮位:</div>
+                        <div id="focusHousesList" class="space-y-1">
+                            <!-- Focus houses -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI Insight Card -->
+                <div class="glass-panel rounded-xl p-6 lg:col-span-2 border-t-4 border-purple-500 relative min-h-[400px]">
+                    <h4 class="text-lg font-bold text-white mb-4 flex justify-between items-center flex-wrap gap-2">
+                        <span>每日決策輔助 (AI Consultant)</span>
+                        <div class="flex gap-2">
+                            <button id="exportBtn" onclick="exportToWord()" class="hidden bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-xs transition-colors flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                                匯出 Word
+                            </button>
+                            <span id="aiModelTag" class="text-xs bg-purple-900 text-purple-200 px-2 py-1 rounded hidden">Gemini 2.5 Flash</span>
+                        </div>
+                    </h4>
+                    
+                    <div id="aiLoading" class="hidden absolute inset-0 bg-slate-900/80 flex flex-col items-center justify-center z-10 rounded-xl">
+                        <div class="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full loading-spin mb-4"></div>
+                        <p class="text-purple-300 animate-pulse text-center mt-2">1. 正在套用專家校正參數...<br>2. 正在生成今日決策建議...</p>
+                    </div>
+
+                    <div id="aiContent" class="prose prose-invert prose-sm max-w-none">
+                        <div class="flex flex-col items-center justify-center h-64 text-slate-500 space-y-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
+                            <p>請確認已輸入 API Key 並點擊「啟動決策引擎」</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ✨ NEW: Strategic Simulator Section ✨ -->
+            <section class="glass-panel rounded-xl p-6 border-t-4 border-pink-500 relative">
+                <h4 class="text-lg font-bold text-white mb-2 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    策略模擬實驗室 (Scenario Simulator) ✨
+                </h4>
+                <p class="text-xs text-slate-400 mb-4">輸入您當下最糾結的具體問題，AI 將結合您的星盤結構進行沙盤推演。</p>
+                
+                <div class="flex flex-col gap-3">
+                    <textarea id="scenarioInput" rows="3" placeholder="例如：這週適合跟老闆提加薪嗎？我該不該現在進場買某支股票？" 
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-pink-500 outline-none text-sm"></textarea>
+                    
+                    <div class="flex gap-2">
+                        <button onclick="runSimulation()" id="simBtn" class="bg-pink-600 hover:bg-pink-700 text-white px-6 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                            <span>開始模擬推演</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                        </button>
+                        <button onclick="getLuckyActions()" id="luckyBtn" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-600">
+                            ⚡ 一鍵開運行動
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Simulation Output -->
+                <div id="simResult" class="hidden mt-4 p-4 bg-pink-900/20 border border-pink-500/30 rounded-lg text-sm text-slate-200">
+                    <div id="simLoading" class="hidden flex items-center gap-2 text-pink-300">
+                        <div class="w-4 h-4 border-2 border-pink-500 border-t-transparent rounded-full loading-spin"></div>
+                        AI 正在推演星盤影響...
+                    </div>
+                    <div id="simContent" class="prose prose-invert prose-sm max-w-none"></div>
+                </div>
+            </section>
+
+            <!-- Chat Bot Section -->
+            <section class="glass-panel rounded-xl p-6 border-t-4 border-green-500">
+                <h4 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                    </svg>
+                    大師對話 (Master Bot)
+                    <span class="text-xs font-normal text-slate-400 ml-2">基於校正後的星盤提問</span>
+                </h4>
+                
+                <div id="chatContainer" class="bg-slate-900/50 rounded-lg p-4 h-64 overflow-y-auto space-y-4 mb-4 border border-slate-700">
+                    <div class="flex justify-start">
+                        <div class="chat-bubble-ai px-4 py-2 text-sm max-w-[85%]">
+                            我是您的專屬決策顧問。系統已依據您的校正參數（日雙子/月雙魚/升天蠍）調整完畢。現在您可以問我更精準的問題。
+                        </div>
+                    </div>
+                    <!-- Chat messages will be appended here -->
+                </div>
+
+                <div class="flex gap-2 relative">
+                    <input type="text" id="chatInput" placeholder="輸入您的問題..." 
+                        class="flex-grow bg-slate-800 border border-slate-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-green-500 transition-colors text-white placeholder-slate-500"
+                        onkeypress="if(event.key === 'Enter') sendChatMessage()">
+                    <button onclick="sendChatMessage()" id="chatSendBtn" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg text-sm font-medium transition-colors">
+                        發送
+                    </button>
+                    <!-- Small loading indicator for chat -->
+                    <div id="chatLoading" class="hidden absolute right-20 top-3">
+                         <div class="w-5 h-5 border-2 border-green-500 border-t-transparent rounded-full loading-spin"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- TONY Consultant Profile -->
+        <section class="mt-20 pt-10 border-t border-slate-700">
+            <div class="glass-panel rounded-2xl p-8 max-w-5xl mx-auto">
+                <div class="flex flex-col md:flex-row gap-8 items-center md:items-start">
+                    <!-- Avatar -->
+                    <div class="flex-shrink-0">
+                        <div class="w-48 h-48 rounded-full overflow-hidden border-4 border-purple-500/30 shadow-2xl relative group">
+                            <img src="https://i.postimg.cc/Y9NHgbfR/Gemini_Generated_Image_dn5aw3dn5aw3dn5a.png" alt="Tony Yang" class="w-full h-full object-cover transform group-hover:scale-110 transition duration-500">
+                        </div>
+                        <div class="text-center mt-4">
+                            <h3 class="text-2xl font-bold text-white">TONY 楊文澤</h3>
+                            <p class="text-purple-400 font-medium text-sm mt-1">資深數位行銷科技顧問 | 生成式 AI 創作者</p>
+                        </div>
+                    </div>
+
+                    <!-- Bio Content -->
+                    <div class="flex-grow space-y-6">
+                        <!-- Current -->
+                        <div>
+                            <h4 class="text-sm uppercase tracking-widest text-slate-500 font-bold mb-2">現職 Current</h4>
+                            <ul class="space-y-1 text-slate-300">
+                                <li class="flex items-start"><span class="text-purple-500 mr-2">▪</span>龍華科大 數位行銷講師</li>
+                                <li class="flex items-start"><span class="text-purple-500 mr-2">▪</span>智策慧 品牌行銷科技顧問</li>
+                            </ul>
+                        </div>
+
+                        <!-- Experience -->
+                        <div>
+                            <h4 class="text-sm uppercase tracking-widest text-slate-500 font-bold mb-2">經歷 Experience</h4>
+                            <ul class="space-y-1 text-slate-300 text-sm">
+                                <li class="flex items-start"><span class="text-slate-600 mr-2">▪</span>脈動心聯股份有限公司 創辦人暨執行長</li>
+                                <li class="flex items-start"><span class="text-slate-600 mr-2">▪</span>宏碁集團建碁 AOPEN 整合營銷處處長 / 全球品牌行銷總監 / 企業發言人</li>
+                                <li class="flex items-start"><span class="text-slate-600 mr-2">▪</span>台灣數位看板多媒體聯盟 (DSMA) 副會長</li>
+                            </ul>
+                        </div>
+
+                        <!-- Teaching -->
+                        <div>
+                            <h4 class="text-sm uppercase tracking-widest text-slate-500 font-bold mb-2">專家授課經歷 Teaching</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-sm text-slate-400">
+                                <p>▪ CPC 生產力中心 經營管理顧問師班</p>
+                                <p>▪ 台大 EMBA / 長榮 EMBA / 北科大</p>
+                                <p>▪ 2021 MarTech 行銷科技行銷長認證班</p>
+                                <p>▪ 2025 新光人壽 AI 工具應用 內訓講師</p>
+                            </div>
+                        </div>
+
+                         <!-- Education -->
+                         <div>
+                            <h4 class="text-sm uppercase tracking-widest text-slate-500 font-bold mb-2">學歷 Education</h4>
+                            <p class="text-xs text-slate-500">台大 EMBA 商學組 | 美國 Arizona State University 互動多媒體設計 | 北科大 工業設計</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-950 py-8 text-center border-t border-slate-800 mt-12">
+        <p class="text-slate-500 text-sm">
+            © 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.
+        </p>
+    </footer>
+
+    <!-- LOGIC SCRIPT -->
+    <script>
+        // --- 1. State Management ---
+        let apiKey = '';
+        let globalChartData = null; 
+        const chatHistory = []; 
+
+        // --- 2. API Key Handling ---
+        function saveApiKey() {
+            const input = document.getElementById('apiKeyInput');
+            if (input.value.trim().length > 10) {
+                apiKey = input.value.trim();
+                sessionStorage.setItem('gemini_api_key', apiKey); 
+                document.getElementById('apiStatus').classList.remove('hidden');
+                input.value = '**********************';
+                input.disabled = true;
+                alert("API Key 已暫存。您可以開始使用了。");
+            } else {
+                alert("請輸入有效的 API Key");
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const storedKey = sessionStorage.getItem('gemini_api_key');
+            if (storedKey) {
+                apiKey = storedKey;
+                const input = document.getElementById('apiKeyInput');
+                input.value = '**********************';
+                input.disabled = true;
+                document.getElementById('apiStatus').classList.remove('hidden');
+            }
+        });
+
+        // --- 3. Main Event Handler ---
+        document.getElementById('birthForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if(!apiKey) {
+                alert("請先輸入 API Key，系統才能啟用 AI 引擎為您排盤！");
+                document.getElementById('apiKeyInput').focus();
+                return;
+            }
+
+            // Show Dashboard immediately, but with loading states
+            document.getElementById('resultDashboard').classList.remove('hidden');
+            const gridLoading = document.getElementById('gridLoading');
+            const aiLoading = document.getElementById('aiLoading');
+            gridLoading.classList.remove('hidden');
+            aiLoading.classList.remove('hidden');
+            
+            // Get Inputs
+            const date = document.getElementById('birthDate').value;
+            const time = document.getElementById('birthTime').value;
+            const city = document.getElementById('birthCity').value;
+
+            // Get Expert Overrides
+            const overrideSun = document.getElementById('manualSun').value;
+            const overrideMoon = document.getElementById('manualMoon').value;
+            const overrideRising = document.getElementById('manualRising').value;
+
+            // Trigger AI to calculate EVERYTHING
+            await callGeminiForEverything(date, time, city, overrideSun, overrideMoon, overrideRising);
+        });
+
+        // --- 4. The Core AI Logic (Engine V2.6 - Expert Mode) ---
+        async function callGeminiForEverything(date, time, city, overrideSun, overrideMoon, overrideRising) {
+            const aiContentDiv = document.getElementById('aiContent');
+            const gridContainer = document.getElementById('houseGrid');
+            const modelTag = document.getElementById('aiModelTag');
+            const chartSummary = document.getElementById('chartSummary');
+            const exportBtn = document.getElementById('exportBtn');
+
+            // Clear previous
+            aiContentDiv.innerHTML = '';
+            exportBtn.classList.add('hidden'); // Hide export until ready
+            gridContainer.innerHTML = `<div id="gridLoading" class="absolute inset-0 bg-slate-900/50 flex items-center justify-center backdrop-blur-sm z-10"><div class="text-center"><div class="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full loading-spin mx-auto mb-2"></div><span class="text-xs text-blue-300">AI 運算中...</span></div></div>`;
+
+            // THE SUPER PROMPT - With Expert Overrides
+            const prompt = `
+你現在是 Tony 老師的星盤決策顧問系統 (v2.6 - Expert Mode)。
+
+【任務 1：天文運算與校正】
+使用者提供了出生資料。請根據以下規則產生星盤：
+1. 若有提供「專家校正」數據，請**絕對遵從**，將其視為不可變更的事實。
+2. 若無校正數據，則根據出生時空進行最佳天文估算。
+
+【輸入參數】
+- 日期: ${date}
+- 時間: ${time}
+- 城市: ${city}
+- **專家校正太陽**: ${overrideSun ? overrideSun : "(未指定，請計算)"}
+- **專家校正月亮**: ${overrideMoon ? overrideMoon : "(未指定，請計算)"}
+- **專家校正上升**: ${overrideRising ? overrideRising : "(未指定，請計算)"}
+
+(重要提示：如果校正上升為 ${overrideRising || '未指定'}，請確保第 1 宮 (命宮) 的星座與其一致，並依序排列後續宮位，不要產生邏輯衝突)。
+
+【任務 2：決策顧問】
+根據上述(校正後的)星盤，結合今日日期 (${new Date().toISOString().split('T')[0]}) 的流年星象，提供決策建議。
+
+【輸出格式要求】
+使用 "___SPLIT___" 分隔 JSON 與 Markdown。
+
+範例結構：
+{
+  "chart_data": {
+    "sun": "${overrideSun || '雙子'} (度數)",
+    "moon": "${overrideMoon || '雙魚'} (度數)",
+    "rising": "${overrideRising || '天蠍'} (度數)",
+    "houses": [
+      {"id": 1, "sign": "${overrideRising || '天蠍'}", "degree": "度數", "name": "命宮"},
+      {"id": 2, "sign": "...", "name": "財帛"},
+      ... (確保宮位順序正確)
+    ],
+    "focus_houses": [
+      {"id": 數字, "sign": "星座", "reason": "理由"} 
+    ]
+  }
+}
+___SPLIT___
+Markdown 文章...
+`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+
+                if (!response.ok) throw new Error("API 請求失敗，請檢查 Key 或網路。");
+
+                const result = await response.json();
+                let rawText = result.candidates[0].content.parts[0].text;
+                
+                rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+
+                const parts = rawText.split('___SPLIT___');
+                
+                let jsonStr = parts[0].trim();
+                let markdownStr = parts.length > 1 ? parts[1].trim() : "";
+                
+                let parsedJson = null;
+
+                try {
+                    parsedJson = JSON.parse(jsonStr);
+                } catch(e) {
+                    console.log("Direct parse failed, trying regex extraction...");
+                    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+                    if (jsonMatch) {
+                        try {
+                            parsedJson = JSON.parse(jsonMatch[0]);
+                            markdownStr = rawText.replace(jsonMatch[0], '').replace('___SPLIT___', '').trim();
+                        } catch (e2) {}
+                    }
+                }
+
+                if (!parsedJson) {
+                    throw new Error("AI 回傳格式異常，請重試。");
+                }
+
+                if (parsedJson.chart_data) {
+                    globalChartData = parsedJson.chart_data;
+                } else {
+                    globalChartData = parsedJson;
+                }
+
+                if (!markdownStr && parsedJson.advice_content_markdown) {
+                    markdownStr = parsedJson.advice_content_markdown;
+                }
+
+                // 1. Update Chart UI
+                document.getElementById('gridLoading').classList.add('hidden');
+                gridContainer.innerHTML = ''; 
+                
+                // Update Summary Text
+                chartSummary.innerHTML = `
+                    <div class="flex flex-col gap-1 text-[10px] md:text-xs">
+                        <div><span class="text-yellow-400 font-bold">☉ 太陽:</span> ${globalChartData.sun || 'N/A'}</div>
+                        <div><span class="text-blue-300 font-bold">☽ 月亮:</span> ${globalChartData.moon || 'N/A'}</div>
+                        <div><span class="text-green-300 font-bold">↑ 上升:</span> ${globalChartData.rising || 'N/A'}</div>
+                    </div>
+                `;
+
+                // Render Grid with Degrees
+                if(globalChartData.houses) {
+                    globalChartData.houses.forEach(h => {
+                        const isFocus = globalChartData.focus_houses && globalChartData.focus_houses.some(fh => fh.id === h.id);
+                        const focusClass = isFocus ? 'border-purple-500 bg-purple-900/40 ring-1 ring-purple-500' : 'border-slate-700 bg-slate-800/50';
+                        
+                        gridContainer.innerHTML += `
+                            <div class="p-2 border rounded ${focusClass} flex flex-col justify-center min-h-[60px]">
+                                <div class="flex justify-between items-center w-full">
+                                    <span class="text-slate-400 font-mono text-[10px]">${h.id}.</span>
+                                    <span class="text-white font-medium text-xs truncate max-w-[60px]" title="${h.sign}">${h.sign.split(' ')[0]}</span>
+                                </div>
+                                <div class="flex justify-between items-center w-full mt-1">
+                                    <span class="text-[10px] text-slate-500">${h.name.split(' ')[0]}</span>
+                                    <span class="text-[9px] text-slate-600 font-mono">${h.degree || ''}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+
+                // Render Focus List
+                const focusList = document.getElementById('focusHousesList');
+                focusList.innerHTML = '';
+                if(globalChartData.focus_houses) {
+                    globalChartData.focus_houses.forEach(fh => {
+                        focusList.innerHTML += `<div class="text-purple-400 text-sm font-medium">★ ${fh.id}宮 ${fh.sign} <span class="text-xs text-slate-500 block pl-4">- ${fh.reason}</span></div>`;
+                    });
+                }
+
+                // 2. Update AI Advice Content
+                document.getElementById('aiLoading').classList.add('hidden');
+                modelTag.classList.remove('hidden');
+                aiContentDiv.innerHTML = marked.parse(markdownStr);
+                
+                // 3. Show Export Button
+                exportBtn.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                document.getElementById('aiLoading').classList.add('hidden');
+                document.getElementById('gridLoading').classList.add('hidden');
+                aiContentDiv.innerHTML = `<div class="text-red-400 p-4 border border-red-900 rounded bg-red-900/20">
+                    <strong>運算錯誤:</strong> ${error.message}<br>
+                    <span class="text-xs mt-2 block">請檢查 API Key 或網路連線。</span>
+                </div>`;
+            }
+        }
+
+        // --- 5. Simulator Functions (Strategic Simulator & Lucky Actions) ---
+        async function runSimulation() {
+            const input = document.getElementById('scenarioInput');
+            const resultDiv = document.getElementById('simResult');
+            const loadingDiv = document.getElementById('simLoading');
+            const contentDiv = document.getElementById('simContent');
+            const question = input.value.trim();
+
+            if (!question) {
+                alert("請先輸入您想推演的具體問題");
+                return;
+            }
+            if (!globalChartData) {
+                alert("請先完成上方的星盤運算");
+                return;
+            }
+
+            resultDiv.classList.remove('hidden');
+            loadingDiv.classList.remove('hidden');
+            contentDiv.innerHTML = '';
+
+            const simPrompt = `
+System: 你是專業的策略顧問。
+Context: 使用者的星盤結構為 ${JSON.stringify(globalChartData)}。
+Task: 使用者問：「${question}」。
+請根據他的星盤配置（特別是宮位強弱、行星相位）以及今天的日期，進行沙盤推演。
+Format: 
+1. **關鍵考量點**：指出星盤中哪個宮位/行星對此問題影響最大。
+2. **利弊分析**：列出潛在的優勢與風險。
+3. **最終戰略建議**：給出具體行動方針（Yes/No/Wait）。
+請保持冷靜、客觀、策略導向。
+`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: simPrompt }] }] })
+                });
+
+                if (!response.ok) throw new Error("API Error");
+                const result = await response.json();
+                const text = result.candidates[0].content.parts[0].text;
+
+                loadingDiv.classList.add('hidden');
+                contentDiv.innerHTML = marked.parse(text);
+
+            } catch (error) {
+                loadingDiv.classList.add('hidden');
+                contentDiv.innerHTML = `<span class="text-red-400">推演失敗，請重試。</span>`;
+            }
+        }
+
+        async function getLuckyActions() {
+            if (!globalChartData) {
+                alert("請先完成上方的星盤運算");
+                return;
+            }
+            const resultDiv = document.getElementById('simResult');
+            const loadingDiv = document.getElementById('simLoading');
+            const contentDiv = document.getElementById('simContent');
+
+            resultDiv.classList.remove('hidden');
+            loadingDiv.classList.remove('hidden');
+            contentDiv.innerHTML = '';
+
+            const luckyPrompt = `
+Context: 使用者星盤 ${JSON.stringify(globalChartData)}。
+Task: 給出 3 個今日「開運小行動」。
+Requirements: 簡單、具體、可執行（例如：穿什麼顏色、喝什麼飲料、整理哪個方位的桌子）。
+Format: 條列式，每個行動 20 字以內，並說明這對應哪個宮位的能量。
+`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: luckyPrompt }] }] })
+                });
+
+                if (!response.ok) throw new Error("API Error");
+                const result = await response.json();
+                const text = result.candidates[0].content.parts[0].text;
+
+                loadingDiv.classList.add('hidden');
+                contentDiv.innerHTML = marked.parse("**⚡ 今日專屬開運清單：**\n" + text);
+
+            } catch (error) {
+                loadingDiv.classList.add('hidden');
+                contentDiv.innerHTML = `<span class="text-red-400">生成失敗，請重試。</span>`;
+            }
+        }
+
+        // --- 6. Export to Word Function ---
+        function exportToWord() {
+            if (!globalChartData) {
+                alert("尚無分析資料可供匯出");
+                return;
+            }
+
+            const reportDate = new Date().toISOString().split('T')[0];
+            const userDate = document.getElementById('birthDate').value;
+            const aiContent = document.getElementById('aiContent').innerHTML;
+            
+            // Construct Word HTML
+            const wordHTML = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset="utf-8">
+                    <title>決策輔助報告</title>
+                    <style>
+                        body { font-family: 'Microsoft JhengHei', sans-serif; line-height: 1.6; }
+                        h1 { color: #4F46E5; font-size: 24px; border-bottom: 2px solid #4F46E5; padding-bottom: 10px; }
+                        h2 { color: #7C3AED; font-size: 20px; margin-top: 20px; }
+                        .info-box { background-color: #F3F4F6; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+                        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                        th { background-color: #f2f2f2; }
+                    </style>
+                </head>
+                <body>
+                    <h1>TONY STUDIO | 星盤決策輔助報告</h1>
+                    
+                    <div class="info-box">
+                        <p><strong>報告日期：</strong> ${reportDate}</p>
+                        <p><strong>使用者資料：</strong> 出生 ${userDate} | ${document.getElementById('birthTime').value} | ${document.getElementById('birthCity').value}</p>
+                        <p><strong>核心配置：</strong> 太陽 ${globalChartData.sun} | 月亮 ${globalChartData.moon} | 上升 ${globalChartData.rising}</p>
+                    </div>
+
+                    <h2>【12 宮位配置】</h2>
+                    <table>
+                        <tr><th>宮位</th><th>星座</th><th>度數</th><th>領域</th></tr>
+                        ${globalChartData.houses ? globalChartData.houses.map(h => `<tr><td>${h.id}</td><td>${h.sign}</td><td>${h.degree || '-'}</td><td>${h.name}</td></tr>`).join('') : ''}
+                    </table>
+
+                    <h2>【今日重點宮位】</h2>
+                    <ul>
+                        ${globalChartData.focus_houses ? globalChartData.focus_houses.map(fh => `<li><strong>${fh.id}宮 (${fh.sign})</strong>: ${fh.reason}</li>`).join('') : ''}
+                    </ul>
+
+                    <h2>【AI 決策顧問建議】</h2>
+                    <div>${aiContent}</div>
+                    
+                    <hr>
+                    <p style="text-align: center; color: #888; font-size: 12px;">© 2026 TONY STUDIO. 本報告由 AI 輔助生成。</p>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', wordHTML], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `TonyStudio_Report_${reportDate}.doc`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- 7. Chat Bot (Uses Global Data) ---
+        async function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const container = document.getElementById('chatContainer');
+            const sendBtn = document.getElementById('chatSendBtn');
+            const loading = document.getElementById('chatLoading');
+            
+            const userMsg = input.value.trim();
+            if (!userMsg || !apiKey || !globalChartData) return;
+
+            container.innerHTML += `
+                <div class="flex justify-end animate-fade-in">
+                    <div class="chat-bubble-user px-4 py-2 text-sm max-w-[85%]">${userMsg}</div>
+                </div>
+            `;
+            container.scrollTop = container.scrollHeight;
+            input.value = '';
+            input.disabled = true;
+            sendBtn.disabled = true;
+            loading.classList.remove('hidden');
+
+            const chatPrompt = `
+System: 你是專業的星盤決策顧問。
+Context: 使用者的星盤數據(經專家校正)如下：${JSON.stringify(globalChartData)}。
+History: 之前的對話摘要：${chatHistory.map(h => `Q:${h.q} A:${h.a}`).join('; ')}。
+Task: 使用者現在問："${userMsg}"。
+請根據星盤數據回答。回答要簡潔、有洞察力，保持專業顧問語氣。
+`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: chatPrompt }] }] })
+                });
+
+                if (!response.ok) throw new Error("API Error");
+
+                const result = await response.json();
+                const aiResponse = result.candidates[0].content.parts[0].text;
+
+                container.innerHTML += `
+                    <div class="flex justify-start animate-fade-in">
+                        <div class="chat-bubble-ai px-4 py-2 text-sm max-w-[85%]">${marked.parse(aiResponse)}</div>
+                    </div>
+                `;
+                
+                chatHistory.push({ q: userMsg, a: aiResponse });
+                if(chatHistory.length > 3) chatHistory.shift();
+
+            } catch (error) {
+                container.innerHTML += `<div class="text-red-400 text-xs text-center">連線錯誤，請重試</div>`;
+            } finally {
+                container.scrollTop = container.scrollHeight;
+                input.disabled = false;
+                sendBtn.disabled = false;
+                loading.classList.add('hidden');
+                input.focus();
+            }
+        }
+    </script>
+</body>
+</html>
